@@ -7,7 +7,6 @@ const SEL=['--border-accent','--bg-accent','--text-primary'],OK=['--border-succe
 function paint(b,v){if(!v)return;b.style.setProperty('border','1.5px solid var('+v[0]+')','important');b.style.setProperty('background','var('+v[1]+')','important');b.style.setProperty('color','var('+v[2]+')','important');}
 let st;
 function init(mcq,cards,mode){
-  clearInterval(window.__qzA);
   st={mode:mode,mcq:mcq.map(x=>Object.assign({},x,{pick:null,conf:null,done:false,flag:false})),cards:cards.map(x=>Object.assign({},x,{shown:false,rate:null})),i:0,phase:mcq.length?'mcq':'cards',ci:0,submitted:false,t0:Date.now(),left:(D.minutes||0)*60,err:'',confirm:false};
   if(st.mode==='mock'&&st.left>0){clearInterval(window.__qzT);window.__qzT=setInterval(tick,1000);}
   draw();
@@ -110,23 +109,17 @@ function drawSummary(){
   const weak=st.mcq.filter(q=>q.pick!==q.a||q.conf!=='sure'),wc=st.cards.filter(c=>c.rate&&c.rate!=='got');
   if(weak.length||wc.length){const ul=h('ul',{style:'margin:4px 0;padding-left:20px;font-size:14px'});weak.forEach(q=>ul.appendChild(h('li',null,[q.t+' ('+q.s+' '+q.l+') - '+(q.pick!==q.a?'wrong':q.conf==='guess'?'guessed':'unsure')])));wc.forEach(c=>ul.appendChild(h('li',null,[c.t+' ('+c.s+' '+c.l+') - card '+c.rate])));root.appendChild(h('div',{cls:'muted',style:'margin-top:8px'},['To review']));root.appendChild(ul);}
   const r=h('div',{cls:'row'});
-  if(weak.length||wc.length)r.appendChild(btn('Retry these',()=>{if(!st.sent&&typeof sendPrompt==='function'){st.sent=true;sendPrompt(resultText('log only'));}init(weak.map(q=>({s:q.s,l:q.l,t:q.t,src:q.src,q:q.q,o:q.o,a:q.a,h:q.h,e:q.e})),wc.map(c=>({s:c.s,l:c.l,t:c.t,src:c.src,f:c.f,b:c.b})),'quiz');}));
+  if(weak.length||wc.length)r.appendChild(btn('Retry these',()=>{init(weak.map(q=>({s:q.s,l:q.l,t:q.t,src:q.src,q:q.q,o:q.o,a:q.a,h:q.h,e:q.e})),wc.map(c=>({s:c.s,l:c.l,t:c.t,src:c.src,f:c.f,b:c.b})),'quiz');}));
   root.appendChild(r);
   const sent=h('span',{cls:'muted'});
-  const canSend=typeof sendPrompt==='function';
-  const go=nx=>{clearInterval(window.__qzA);if(st.nextSent){sent.textContent='Already sent.';return;}
-    if(!canSend){sent.textContent='Copy this into the chat: '+resultText(nx);return;}
-    st.nextSent=true;
-    if(st.sent){sendPrompt('NEXT: '+nx+' | '+D.scope);}else{st.sent=true;sendPrompt(resultText(nx));}
-    sent.textContent='Sent. On its way.';};
-  if(canSend&&!st.sent){
-    if(!st.autoAt)st.autoAt=Date.now()+10000;
-    const upd=()=>{if(st.sent){clearInterval(window.__qzA);return;}const left=Math.ceil((st.autoAt-Date.now())/1000);
-      if(left<=0){clearInterval(window.__qzA);st.sent=true;sendPrompt(resultText('log only'));sent.textContent='Results sent to the coach. You can still pick what is next.';}
-      else sent.textContent='Pick what is next, or your results go to the coach automatically in '+left+'s.';};
-    clearInterval(window.__qzA);window.__qzA=setInterval(upd,500);upd();
-  } else if(st.sent&&!st.nextSent){sent.textContent='Results sent to the coach. You can still pick what is next.';}
-  const n2=h('div',{cls:'row'},[h('span',{cls:'muted'},['Next (sends your results):'])]);
+  if(typeof sendPrompt==='function'){
+    // Sent during the tap that finished the set (Finish, last card, See summary), so it goes straight to the coach.
+    if(!st.sent){st.sent=true;sendPrompt(resultText('log only'));}
+    root.appendChild(h('div',{cls:'muted',style:'margin-top:10px'},['Results sent to the coach. Pick what is next from the buttons under its reply.']));
+    return;
+  }
+  const go=nx=>{sent.textContent='Copy this into the chat: '+resultText(nx);};
+  const n2=h('div',{cls:'row'},[h('span',{cls:'muted'},['Next:'])]);
   const mock=st.mode==='mock';
   (mock?[['Another mock \u2197','another mock, same size and scope, new questions'],['Weak set \u2197','WEAK set of 15 on what I just missed or guessed, plus older weak spots']]:[['10 more \u2197','10 more new questions, same scope'],['20 more \u2197','20 more new questions, same scope'],['30 more \u2197','30 more new questions, same scope'],['Weak set \u2197','WEAK set of 15 on what I just missed or guessed, plus older weak spots']]).forEach(([lab,nx])=>n2.appendChild(btn(lab,()=>go(nx))));
   n2.appendChild(btn('Just review \u2197',()=>go('review'),{style:'margin-left:auto'}));
